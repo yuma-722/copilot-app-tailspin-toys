@@ -6,6 +6,7 @@ import {
     getAllGames,
     getAllGameIds,
     getGameById,
+    searchGamesByTitle,
 } from './games';
 
 async function seedGames(db: Database, count: number): Promise<void> {
@@ -62,5 +63,17 @@ describe('games data-access helpers', () => {
     it('returns null for a non-existent game', async () => {
         await seedGames(db, 2);
         expect(await getGameById(db, 99999)).toBeNull();
+    });
+
+    it('returns games whose titles contain the search term case-insensitively', async () => {
+        await seedGames(db, 3);
+        const results = await searchGamesByTitle(db, 'GAME 02');
+        expect(results.map((game) => game.title)).toEqual(['Game 02']);
+    });
+
+    it('returns an empty list when no games match the search term', async () => {
+        await seedGames(db, 2);
+        const results = await searchGamesByTitle(db, 'no-match');
+        expect(results).toEqual([]);
     });
 });

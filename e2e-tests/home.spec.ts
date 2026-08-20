@@ -24,4 +24,17 @@ test.describe('Home Page', () => {
     // Check that the welcome message is present using more specific locator
     await expect(page.getByText('Find your next game! And maybe even back one! Explore our collection!')).toBeVisible();
   });
+
+  test('should filter games by title', async ({ page }) => {
+    await test.step('Search for a known title', async () => {
+      await page.getByTestId('game-search-input').fill('Pipeline');
+      await page.getByTestId('game-search-submit').click();
+    });
+
+    await test.step('Verify only matching games remain visible', async () => {
+      await expect(page.getByTestId('game-title').filter({ hasText: 'Pipeline Conquest' })).toBeVisible();
+      await expect(page.locator('[data-testid="game-card"]:not(.hidden)').filter({ hasText: 'DevOps Dominion' })).toHaveCount(0);
+      await expect(page.getByTestId('search-results-status')).toContainText('Showing 1 game');
+    });
+  });
 });

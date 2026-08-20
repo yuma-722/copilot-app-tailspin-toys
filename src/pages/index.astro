@@ -4,11 +4,15 @@ import GameCard from '../components/GameCard.astro';
 import PageHero from '../components/PageHero.astro';
 import EmptyState from '../components/EmptyState.astro';
 import { getDatabase } from '../lib/db';
-import { getAllGames } from '../lib/games';
+import { getAllGames, searchGamesByTitle } from '../lib/games';
 
 export const prerender = true;
 
-const games = await getAllGames(getDatabase());
+const searchQuery = Astro.url.searchParams.get('query') ?? '';
+const normalizedSearchQuery = searchQuery.trim();
+const games = normalizedSearchQuery
+  ? await searchGamesByTitle(getDatabase(), normalizedSearchQuery)
+  : await getAllGames(getDatabase());
 ---
 
 <Layout title="Tailspin Toys - Crowdfunding your new favorite game!">
@@ -18,16 +22,108 @@ const games = await getAllGames(getDatabase());
       subtitle="Find your next game! And maybe even back one! Explore our collection!"
     />
 
-    <div>
-      <h2 class="text-2xl font-medium mb-6 text-slate-100">Featured Games</h2>
+    <div class="mb-8 rounded-2xl border border-slate-700/70 bg-slate-800/60 p-6 shadow-lg backdrop-blur-sm">
+      <form role="search" class="flex flex-col gap-3 sm:flex-row" method="get" action="/" data-testid="game-search-form">
+        <label for="game-search" class="sr-only">Search games by title</label>
+        <input
+          id="game-search"
+          name="query"
+          type="search"
+          value={searchQuery}
+          placeholder="Search games by title"
+          class="flex-1 rounded-lg border border-slate-700 bg-slate-900/70 px-4 py-3 text-slate-100 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          data-testid="game-search-input"
+        />
+        <button
+          type="submit"
+          class="rounded-lg bg-blue-600 px-4 py-3 font-medium text-white transition-colors hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          data-testid="game-search-submit"
+        >
+          Search
+        </button>
+      </form>
 
-      {games.length === 0 ? (
+      <p class="mt-4 text-sm text-slate-400" role="status" aria-live="polite" data-testid="search-results-status">
+        {normalizedSearchQuery
+          ? `Showing ${games.length} game${games.length === 1 ? '' : 's'} matching “${normalizedSearchQuery}”.`
+          : `Showing all ${games.length} games.`}
+      </p>
+    </div>
+
+    <div>
+      <h2 class="mb-6 text-2xl font-medium text-slate-100">Featured Games</h2>
+
+      {games.length === 0 && normalizedSearchQuery === '' ? (
         <EmptyState text="No games available at the moment." />
       ) : (
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="games-grid">
-          {games.map((game) => <GameCard game={game} />)}
+        <div>
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="games-grid">
+            {games.map((game) => <GameCard game={game} />)}
+          </div>
+
+          <div
+            id="no-results-state"
+            data-testid="no-results-state"
+            class="mt-6 hidden rounded-xl border border-slate-700 bg-slate-800/50 p-6 text-center text-slate-300"
+            role="status"
+          >
+            No games match your search.
+          </div>
         </div>
       )}
     </div>
   </div>
 </Layout>
+
+<script>
+  const searchForm = document.querySelector<HTMLFormElement>('[data-testid="game-search-form"]');
+  const searchInput = document.querySelector<HTMLInputElement>('[data-testid="game-search-input"]');
+  const resultsStatus = document.querySelector<HTMLElement>('[data-testid="search-results-status"]');
+  const noResultsState = document.querySelector<HTMLElement>('[data-testid="no-results-state"]');
+  const gameCards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="game-card"]'));
+
+  const updateResults = (value: string) => {
+    const normalizedValue = value.trim().toLowerCase();
+    let visibleCount = 0;
+
+    gameCards.forEach((card) => {
+      const title = (card.getAttribute('data-game-title') ?? '').toLowerCase();
+      const isMatch = normalizedValue === '' || title.includes(normalizedValue);
+
+      card.classList.toggle('hidden', !isMatch);
+
+      if (isMatch) {
+        visibleCount += 1;
+      }
+    });
+
+    if (noResultsState) {
+      noResultsState.classList.toggle('hidden', visibleCount > 0 || normalizedValue === '');
+    }
+
+    if (resultsStatus) {
+      if (normalizedValue) {
+        resultsStatus.textContent = `Showing ${visibleCount} game${visibleCount === 1 ? '' : 's'} matching “${value.trim()}”.`;
+      } else {
+        resultsStatus.textContent = `Showing all ${gameCards.length} games.`;
+      }
+    }
+  };
+
+  if (searchForm && searchInput) {
+    searchInput.addEventListener('input', (event) => {
+      const target = event.target;
+
+      if (target instanceof HTMLInputElement) {
+        updateResults(target.value);
+      }
+    });
+
+    searchForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      updateResults(searchInput.value);
+    });
+
+    updateResults(searchInput.value);
+  }
+</script>
