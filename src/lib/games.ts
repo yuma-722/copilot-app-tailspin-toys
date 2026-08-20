@@ -1,4 +1,4 @@
-import { eq, asc } from 'drizzle-orm';
+import { eq, asc, like } from 'drizzle-orm';
 import type { Database } from './db';
 import { games, categories, publishers } from '../../db/schema';
 import type { Game } from '../types/game';
@@ -60,6 +60,17 @@ export async function getAllGames(db: Database): Promise<Game[]> {
 export async function getAllGameIds(db: Database): Promise<number[]> {
     const rows = await db.select({ id: games.id }).from(games).orderBy(asc(games.title));
     return rows.map((row) => row.id);
+}
+
+/** Games whose title contains the query string (case-insensitive). Returns all games when query is empty. */
+export async function searchGamesByTitle(db: Database, query: string): Promise<Game[]> {
+    if (!query.trim()) {
+        return getAllGames(db);
+    }
+    const rows = await baseGamesQuery(db)
+        .where(like(games.title, `%${query}%`))
+        .orderBy(asc(games.title));
+    return rows.map(mapGame);
 }
 
 /** A single game by id, or null when it does not exist. */

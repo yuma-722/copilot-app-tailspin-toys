@@ -6,6 +6,7 @@ import {
     getAllGames,
     getAllGameIds,
     getGameById,
+    searchGamesByTitle,
 } from './games';
 
 async function seedGames(db: Database, count: number): Promise<void> {
@@ -62,5 +63,38 @@ describe('games data-access helpers', () => {
     it('returns null for a non-existent game', async () => {
         await seedGames(db, 2);
         expect(await getGameById(db, 99999)).toBeNull();
+    });
+
+    describe('searchGamesByTitle', () => {
+        it('returns all games when query is empty', async () => {
+            await seedGames(db, 3);
+            const results = await searchGamesByTitle(db, '');
+            expect(results).toHaveLength(3);
+        });
+
+        it('returns matching games for a partial title query', async () => {
+            await seedGames(db, 3);
+            const results = await searchGamesByTitle(db, 'Game 02');
+            expect(results).toHaveLength(1);
+            expect(results[0].title).toBe('Game 02');
+        });
+
+        it('returns no games when query matches nothing', async () => {
+            await seedGames(db, 3);
+            const results = await searchGamesByTitle(db, 'zzz-no-match');
+            expect(results).toHaveLength(0);
+        });
+
+        it('returns results ordered by title', async () => {
+            await seedGames(db, 3);
+            const results = await searchGamesByTitle(db, 'Game');
+            expect(results.map((g) => g.title)).toEqual(['Game 01', 'Game 02', 'Game 03']);
+        });
+
+        it('returns all games when query is only whitespace', async () => {
+            await seedGames(db, 2);
+            const results = await searchGamesByTitle(db, '   ');
+            expect(results).toHaveLength(2);
+        });
     });
 });
