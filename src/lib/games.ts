@@ -1,4 +1,4 @@
-import { eq, asc, like } from 'drizzle-orm';
+import { eq, asc, sql } from 'drizzle-orm';
 import type { Database } from './db';
 import { games, categories, publishers } from '../../db/schema';
 import type { Game } from '../types/game';
@@ -58,14 +58,14 @@ export async function getAllGames(db: Database): Promise<Game[]> {
 
 /** Games whose titles include the supplied search term, ordered by title. */
 export async function searchGamesByTitle(db: Database, searchTerm: string): Promise<Game[]> {
-    const normalizedSearchTerm = searchTerm.trim();
+    const normalizedSearchTerm = searchTerm.trim().toLowerCase();
 
     if (!normalizedSearchTerm) {
         return getAllGames(db);
     }
 
     const rows = await baseGamesQuery(db)
-        .where(like(games.title, `%${normalizedSearchTerm}%`))
+        .where(sql`lower(${games.title}) LIKE ${`%${normalizedSearchTerm}%`}`)
         .orderBy(asc(games.title));
 
     return rows.map(mapGame);

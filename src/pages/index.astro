@@ -82,6 +82,22 @@ const games = normalizedSearchQuery
   const noResultsState = document.querySelector<HTMLElement>('[data-testid="no-results-state"]');
   const gameCards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="game-card"]'));
 
+  const syncQueryInUrl = (value: string) => {
+    const normalizedValue = value.trim();
+    const url = new URL(window.location.href);
+
+    if (normalizedValue) {
+      url.searchParams.set('query', normalizedValue);
+    } else {
+      url.searchParams.delete('query');
+    }
+
+    const nextUrl = `${url.pathname}${url.search}`;
+    if (window.location.pathname + window.location.search !== nextUrl) {
+      window.history.replaceState({}, '', nextUrl);
+    }
+  };
+
   const updateResults = (value: string) => {
     const normalizedValue = value.trim().toLowerCase();
     let visibleCount = 0;
@@ -111,6 +127,11 @@ const games = normalizedSearchQuery
   };
 
   if (searchForm && searchInput) {
+    const initialQuery = new URLSearchParams(window.location.search).get('query') ?? '';
+    if (initialQuery) {
+      searchInput.value = initialQuery;
+    }
+
     searchInput.addEventListener('input', (event) => {
       const target = event.target;
 
@@ -121,7 +142,9 @@ const games = normalizedSearchQuery
 
     searchForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      updateResults(searchInput.value);
+      const value = searchInput.value;
+      updateResults(value);
+      syncQueryInUrl(value);
     });
 
     updateResults(searchInput.value);
