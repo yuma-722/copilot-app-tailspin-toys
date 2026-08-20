@@ -21,6 +21,28 @@ const games = await getAllGames(getDatabase());
     <div>
       <h2 class="text-2xl font-medium mb-6 text-slate-100">Featured Games</h2>
 
+      <form role="search" class="mb-6" aria-label="Search games">
+        <label for="game-search" class="block text-sm font-medium text-slate-300 mb-2">
+          Search by title
+        </label>
+        <input
+          id="game-search"
+          type="search"
+          placeholder="Type to filter games…"
+          autocomplete="off"
+          class="w-full sm:w-80 px-4 py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+          data-testid="search-input"
+        />
+      </form>
+
+      <p
+        id="search-status"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        class="sr-only"
+      ></p>
+
       {games.length === 0 ? (
         <EmptyState text="No games available at the moment." />
       ) : (
@@ -31,3 +53,35 @@ const games = await getAllGames(getDatabase());
     </div>
   </div>
 </Layout>
+
+<script>
+  const input = document.getElementById('game-search') as HTMLInputElement | null;
+  const status = document.getElementById('search-status') as HTMLElement | null;
+  const grid = document.querySelector('[data-testid="games-grid"]');
+
+  if (input && grid) {
+    input.addEventListener('input', () => {
+      const query = input.value.trim().toLowerCase();
+      const cards = grid.querySelectorAll<HTMLElement>('[data-testid="game-card"]');
+      let visible = 0;
+
+      cards.forEach((card) => {
+        const title = (card.dataset.gameTitle ?? '').toLowerCase();
+        const match = query === '' || title.includes(query);
+        card.style.display = match ? '' : 'none';
+        if (match) visible++;
+      });
+
+      if (status) {
+        if (query === '') {
+          status.textContent = '';
+        } else {
+          status.textContent =
+            visible === 0
+              ? 'No games match your search.'
+              : `${visible} game${visible === 1 ? '' : 's'} found.`;
+        }
+      }
+    });
+  }
+</script>
